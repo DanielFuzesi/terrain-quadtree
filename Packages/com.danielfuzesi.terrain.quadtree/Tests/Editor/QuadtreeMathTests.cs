@@ -23,18 +23,53 @@ namespace DanielFuzesi.Terrain.Quadtree.Tests
             };
         }
 
+        // Frozen copy of GetFrustumPlanes as it was before the overload that fills a caller's array. Both current
+        // overloads must give the same bits, so a change to the shared body fails the test below.
+        private static Vector4[] FrozenAllocatingFrustumPlanes(Matrix4x4 m)
+        {
+            Vector4[] frustumPlanes = new Vector4[6];
+
+            // Left
+            frustumPlanes[0] = m.GetRow(3) + m.GetRow(0);
+            // Right
+            frustumPlanes[1] = m.GetRow(3) - m.GetRow(0);
+            // Bottom
+            frustumPlanes[2] = m.GetRow(3) + m.GetRow(1);
+            // Top
+            frustumPlanes[3] = m.GetRow(3) - m.GetRow(1);
+            // Near
+            frustumPlanes[4] = m.GetRow(3) + m.GetRow(2);
+            // Far
+            frustumPlanes[5] = m.GetRow(3) - m.GetRow(2);
+
+            // Normalize planes
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 normal = new Vector3(frustumPlanes[i].x, frustumPlanes[i].y, frustumPlanes[i].z);
+                float length = normal.magnitude;
+                frustumPlanes[i] /= length;
+            }
+
+            return frustumPlanes;
+        }
+
         [Test]
         public void FrustumPlanesIntoArrayMatchAllocatingVersion()
         {
             var planes = new Vector4[6];
             foreach (Matrix4x4 m in Matrices())
             {
-                Vector4[] expected = QuadtreeMath.GetFrustumPlanes(m);
+                Vector4[] expected = FrozenAllocatingFrustumPlanes(m);
+                Vector4[] allocated = QuadtreeMath.GetFrustumPlanes(m);
                 QuadtreeMath.GetFrustumPlanes(m, planes);
                 for (int i = 0; i < 6; i++)
                     for (int c = 0; c < 4; c++)
+                    {
                         Assert.AreEqual(BitConverter.SingleToInt32Bits(expected[i][c]), BitConverter.SingleToInt32Bits(planes[i][c]),
-                            $"plane {i} component {c} of {m}");
+                            $"plane {i} component {c} of {m}, filled array");
+                        Assert.AreEqual(BitConverter.SingleToInt32Bits(expected[i][c]), BitConverter.SingleToInt32Bits(allocated[i][c]),
+                            $"plane {i} component {c} of {m}, allocating overload");
+                    }
             }
         }
 
