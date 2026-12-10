@@ -1,0 +1,36 @@
+#pragma kernel analytic_heights
+
+#include "TerrainLeafGeneration.hlsl"
+
+RWTexture2DArray<float4> _TexArray;
+float maxTerrainHeight;
+float normal_sample_step;
+float analytic_base_height;
+float analytic_hill_amplitude;
+float analytic_hill_wavelength;
+
+// Mirrored by AnalyticHeightSource.Height in C#: keep both identical.
+float analytic_height(float2 p)
+{
+    float f = 6.2831853f / max(analytic_hill_wavelength, 1.0f);
+    float a = sin(p.x * f) * cos(p.y * f);
+    float b = sin((p.x * 0.6f + p.y * 0.8f) * f * 2.3f + 1.7f);
+    return analytic_base_height + analytic_hill_amplitude * (0.65f * a + 0.35f * b);
+}
+
+[numthreads(8,8,1)]
+void analytic_heights(uint3 id : SV_DispatchThreadID)
+{
+    QuadTreeKey node;
+    float2 P;
+    float step;
+    if (!terrain_leaf_begin(id, node, P, step)) return;
+
+    float e = max(normal_sample_step, 1e-4f);
+    float h = analytic_height(P);
+    float dx = analytic_height(P + float2(e, 0.0f)) - analytic_height(P - float2(e, 0.0f));
+    float dz = analytic_height(P + float2(0.0f, e)) - analytic_height(P - float2(0.0f, e));
+    float3 n = normalize(float3(-dx, 2.0f * e, -dz));
+    // Leaf layout: xy = normal.xz, z = source scalar (unused here), w = height / maxTerrainHeight.
+    _TexArray[int3(id.xy, node.index)] = float4(n.x, n.z, 0.0f, h / maxTerrainHeight);
+}

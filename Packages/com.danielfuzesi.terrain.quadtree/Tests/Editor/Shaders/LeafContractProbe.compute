@@ -1,0 +1,45 @@
+#pragma kernel probe_bindings
+#pragma kernel probe_begin
+
+#include "Packages/com.danielfuzesi.terrain.quadtree/Shaders/QuadTree/TerrainLeafGeneration.hlsl"
+
+RWTexture2DArray<float4> _TexArray;
+float maxTerrainHeight;
+uint rowLength;
+float normal_sample_step;
+RWStructuredBuffer<float> probe_out;
+RWStructuredBuffer<float4> begin_out;
+
+// Side of the probe grid: 9 groups of 8 threads, so texels past plane_size are covered too.
+#define PROBE_SIDE 72
+
+[numthreads(8,8,1)]
+void probe_bindings(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id != 0)) return;
+    uint width, height, elements;
+    _TexArray.GetDimensions(width, height, elements);
+    probe_out[0] = plane_size;
+    probe_out[1] = quadtree_size;
+    probe_out[2] = rowLength;
+    probe_out[3] = maxTerrainHeight;
+    probe_out[4] = normal_sample_step;
+    probe_out[5] = regenerate;
+    probe_out[6] = quadtree_position.x;
+    probe_out[7] = quadtree_position.y;
+    probe_out[8] = node_count[1];
+    probe_out[9] = write_list[0].morton;
+    probe_out[10] = write_list[0].level;
+    probe_out[11] = width;
+    probe_out[12] = elements;
+}
+
+[numthreads(8,8,1)]
+void probe_begin(uint3 id : SV_DispatchThreadID)
+{
+    QuadTreeKey node;
+    float2 P;
+    float step;
+    bool generate = terrain_leaf_begin(id, node, P, step);
+    begin_out[(id.z * PROBE_SIDE + id.y) * PROBE_SIDE + id.x] = float4(generate ? 1.0f : 0.0f, P, step);
+}
