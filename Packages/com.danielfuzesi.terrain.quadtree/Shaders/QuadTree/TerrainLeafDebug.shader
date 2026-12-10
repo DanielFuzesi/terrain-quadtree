@@ -76,7 +76,9 @@ Shader "DanielFuzesi/Terrain Quadtree/Leaf Debug"
                 o.terrainUV = texUV;
                 o.worldPos = worldPos;
                 o.key_id = (uint)patch[0].key_id;
-                o.level = (uint)round(-log2(distance(patch[0].worldPos.xz, patch[3].worldPos.xz) * plane_size / quadtree_size));
+                // A patch is one quad of the instance mesh, which has plane_size / 2 quads per leaf row (tessellation
+                // doubles them), so a leaf of level L has patches quadtree_size * 2^-L / (plane_size / 2) wide.
+                o.level = (uint)round(-log2(distance(patch[0].worldPos.xz, patch[3].worldPos.xz) * (plane_size * 0.5f) / quadtree_size));
                 return o;
             }
 
