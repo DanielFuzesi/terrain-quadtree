@@ -66,6 +66,7 @@ namespace DanielFuzesi.Terrain.Quadtree
         private ComputeBuffer FreeIndexBuffer;
         private ComputeBuffer DispatchTreeBuffer, DispatchNoiseBuffer, ArgsBuffer;
         private ComputeBuffer FrustumPlanesBuffer;
+        private readonly Vector4[] frustumPlanes = new Vector4[6]; // reused every frame so the culling update allocates nothing
         private TerrainLeafResources leafResources;
 
         // Texture2D arrays
@@ -250,7 +251,7 @@ namespace DanielFuzesi.Terrain.Quadtree
             Matrix4x4 VP_UV = P * V * T * S;
 
             // Get frustum planes data and send to shader
-            Vector4[] frustumPlanes = QuadtreeMath.GetFrustumPlanes(VP_UV);
+            QuadtreeMath.GetFrustumPlanes(VP_UV, frustumPlanes);
             FrustumPlanesBuffer.SetData(frustumPlanes);
 
             // Linear quadtree dispatch parameters

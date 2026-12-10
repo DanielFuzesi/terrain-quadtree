@@ -1,3 +1,4 @@
+using System;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -7,7 +8,16 @@ namespace DanielFuzesi.Terrain.Quadtree
     {
         public static Vector4[] GetFrustumPlanes(Matrix4x4 m)
         {
-            Vector4[] frustumPlanes = new Vector4[6];
+            var planes = new Vector4[6];
+            GetFrustumPlanes(m, planes);
+            return planes;
+        }
+
+        // Fills the first six entries of a caller's array, so a per frame caller can reuse one array and allocate nothing.
+        public static void GetFrustumPlanes(Matrix4x4 m, Vector4[] frustumPlanes)
+        {
+            if (frustumPlanes == null || frustumPlanes.Length < 6)
+                throw new ArgumentException("Needs an array of at least six planes.", nameof(frustumPlanes));
 
             // Each plane is in the form (A, B, C, D): the plane equation is Ax + By + Cz + D = 0
 
@@ -31,8 +41,6 @@ namespace DanielFuzesi.Terrain.Quadtree
                 float length = normal.magnitude;
                 frustumPlanes[i] /= length;
             }
-
-            return frustumPlanes;
         }
 
         // Extension method to round I to the nearest multiple of RoundTo
