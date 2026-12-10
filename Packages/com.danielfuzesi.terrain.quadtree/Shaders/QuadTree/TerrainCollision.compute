@@ -1,0 +1,75 @@
+#pragma kernel collision_reset
+#pragma kernel select_collision_tiles
+#pragma kernel copy_collision_tiles
+
+#include "LinearQuadtreeExtension.cginc"
+
+RWTexture2DArray<float4> _TexArray;
+uint quadtree_size;
+
+// Collision snapshots use a compact uint stream: [selectedCount, overflow,
+// then six uints per tile: morton, level, source index, origin X, origin Z, size].
+RWStructuredBuffer<uint> _CollisionSnapshotMetadata;
+RWStructuredBuffer<float> _CollisionSnapshotHeights;
+float2 _CollisionTargetXZ;
+float _CollisionSelectionRadius;
+uint _CollisionCapacity;
+uint _CollisionRowLength;
+uint _CollisionVertexCount;
+
+[numthreads(1,1,1)]
+void collision_reset(uint3 id : SV_DispatchThreadID)
+{
+    _CollisionSnapshotMetadata[0] = 0;
+    _CollisionSnapshotMetadata[1] = 0;
+}
+
+[numthreads(64,1,1)]
+void select_collision_tiles(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= node_count[1]) return;
+
+    QuadTreeKey node = write_list[id.x];
+    if (node.index < 0) return;
+
+    float scale = get_node_scale(node);
+    float2 translation = get_node_translation(node, scale);
+    float2 origin = (translation + quadtree_position) * quadtree_size;
+    float tileSize = scale * quadtree_size;
+    float2 targetMin = _CollisionTargetXZ - _CollisionSelectionRadius;
+    float2 targetMax = _CollisionTargetXZ + _CollisionSelectionRadius;
+    if (origin.x > targetMax.x || origin.y > targetMax.y ||
+        origin.x + tileSize < targetMin.x || origin.y + tileSize < targetMin.y)
+        return;
+
+    uint selectedIndex;
+    InterlockedAdd(_CollisionSnapshotMetadata[0], 1, selectedIndex);
+    if (selectedIndex >= _CollisionCapacity)
+    {
+        uint previousOverflow;
+        InterlockedExchange(_CollisionSnapshotMetadata[1], 1, previousOverflow);
+        return;
+    }
+
+    uint offset = 2 + selectedIndex * 6;
+    _CollisionSnapshotMetadata[offset + 0] = node.morton;
+    _CollisionSnapshotMetadata[offset + 1] = node.level;
+    _CollisionSnapshotMetadata[offset + 2] = (uint)node.index;
+    _CollisionSnapshotMetadata[offset + 3] = asuint(origin.x);
+    _CollisionSnapshotMetadata[offset + 4] = asuint(origin.y);
+    _CollisionSnapshotMetadata[offset + 5] = asuint(tileSize);
+}
+
+[numthreads(256,1,1)]
+void copy_collision_tiles(uint3 id : SV_DispatchThreadID)
+{
+    uint selectedCount = min(_CollisionSnapshotMetadata[0], _CollisionCapacity);
+    if (_CollisionSnapshotMetadata[1] != 0 || id.y >= selectedCount || id.x >= _CollisionVertexCount)
+        return;
+
+    uint offset = 2 + id.y * 6;
+    int sourceIndex = (int)_CollisionSnapshotMetadata[offset + 2];
+    uint x = id.x % _CollisionRowLength;
+    uint y = id.x / _CollisionRowLength;
+    _CollisionSnapshotHeights[id.y * _CollisionVertexCount + id.x] = _TexArray[int3(x, y, sourceIndex)].w;
+}

@@ -1,0 +1,107 @@
+#pragma kernel quadtree_update
+#pragma kernel copy_pass
+#pragma kernel quadtree_index_consume
+#pragma kernel finalize_nodes
+
+#include "LinearQuadtreeExtension.cginc"
+#include "../Common/DistanceCalcExtensions.cginc"
+#include "../Common/FustrumCulling.cginc"
+
+// Args buffers
+RWStructuredBuffer<uint> dispatch_tree_command;
+RWStructuredBuffer<uint> dispatch_noise_command;
+
+float2 cam_pos_uv;
+uint k;
+
+// Main kernel to calculate and update the linear quadtree
+[numthreads(32,1,1)]
+void quadtree_update(uint3 id : SV_DispatchThreadID) {
+    // Return if out of bounds
+    uint leaf_nodes = node_count[1] - 1; // subtract 1 to account for 0
+    if(id.x > leaf_nodes) return;
+
+    QuadTreeKey node = read_list[id.x];
+    QuadTreeKey parent = get_parent_key(node);
+
+    // normalized scale
+    float node_scale = get_node_scale(node);
+    float parent_scale = get_node_scale(parent);
+
+    // normalized half scale
+    float node_half = node_scale * 0.5f;
+    float parent_half = parent_scale * 0.5f;
+    
+    // normalized translation
+    float2 node_position = get_node_translation(node, node_scale);
+    float2 parent_position = get_node_translation(parent, parent_scale);
+
+    // normalized node center
+    float2 node_center = node_position + node_half + quadtree_position;
+    float2 parent_center = parent_position + parent_half + quadtree_position;
+
+    // distance between normalized nodes and normalized cam position
+    float z1 = distance(node_center, cam_pos_uv);
+    float z2 = distance(parent_center, cam_pos_uv);
+
+    if (k * node_scale > screenSizeAtZ(z1)) {
+        split(node);
+    } 
+    else if (k * parent_scale < screenSizeAtZ(z2)) {
+        merge(node);
+    } 
+    else {
+        keep(node);
+    }
+}
+
+// Second kernel to copy and update node counts for indirect dispatching
+[numthreads(1,1,1)]
+void copy_pass(uint3 id : SV_DispatchThreadID) {
+    uint total_nodes = node_count[0];
+
+    node_count[0] = 0; // reset current node count
+    node_count[1] = total_nodes; // total nodes after dispatch
+
+    dispatch_tree_command[0] = (uint) ceil(total_nodes / 32.0f);
+    dispatch_noise_command[2] = (uint) ceil(total_nodes); // depth of texture array
+}
+
+[numthreads(32,1,1)]
+void quadtree_index_consume(uint3 id : SV_DispatchThreadID) {
+    uint leaf_nodes = node_count[1] - 1;
+    if(id.x > leaf_nodes) return;
+
+    QuadTreeKey node = write_list[id.x];
+    
+    // Only assign index if not already set
+    if (node.index < 0) {
+        uint new_index = Pop();
+        node.index = (int)new_index;
+        node.gen = 0;
+        write_list[id.x] = node;
+    }
+}
+
+#include "TerrainLeafCache.hlsl"
+
+// Finalize once per leaf after the parallel sampling pass. Updating gen and
+// ws_position per vertex caused a data race and could leave partially generated
+// tiles marked complete.
+[numthreads(64,1,1)]
+void finalize_nodes(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= node_count[1]) return;
+
+    QuadTreeKey node = write_list[id.x];
+    if (node.index < 0) return;
+
+    float scale = get_node_scale(node);
+    float2 translation = get_node_translation(node, scale);
+    float2 node_position = translation + quadtree_position;
+    if (node.gen == 0 || !is_same_ws_pos(node.ws_position, node_position))
+    {
+        write_list[id.x].gen = 1;
+        write_list[id.x].ws_position = node_position;
+    }
+}

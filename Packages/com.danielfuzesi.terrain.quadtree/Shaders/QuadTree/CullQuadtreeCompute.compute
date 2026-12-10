@@ -1,0 +1,35 @@
+#pragma kernel cull_quadtree
+#pragma kernel update_cull_counter
+
+#include "LinearQuadtreeExtension.cginc"
+#include "../Common/FustrumCulling.cginc"
+
+RWStructuredBuffer<QuadTreeKey> write_culled_list;
+RWStructuredBuffer<uint> args_buffer;
+
+[numthreads(32,1,1)]
+void cull_quadtree (uint3 id : SV_DispatchThreadID)
+{
+    // Return if out of bounds
+    uint leaf_nodes = node_count[1] - 1; // subtract 1 to account for 0
+    if(id.x > leaf_nodes) return;
+
+    QuadTreeKey node = write_list[id.x];
+
+    float node_scale = get_node_scale(node);
+    float2 node_position = get_node_translation(node, node_scale);
+
+    if (!is_inside_frustum_3D(node_position, node_scale)) return;
+
+    uint atomicId;
+    InterlockedAdd(node_count[2], 1, atomicId);
+    write_culled_list[atomicId] = node;
+}
+
+// Second kernel to copy and update node counts for indirect dispatching
+[numthreads(1,1,1)]
+void update_cull_counter(uint3 id : SV_DispatchThreadID) {
+    uint total_culled_nodes = node_count[2]; // get total culled nodes from node count buffer
+    args_buffer[1] = total_culled_nodes; // set args for instancing shader to culled node count
+    node_count[2] = 0; // reset culled node count
+}
