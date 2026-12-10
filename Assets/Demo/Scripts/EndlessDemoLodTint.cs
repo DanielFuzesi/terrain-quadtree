@@ -10,7 +10,7 @@ namespace DanielFuzesi.Terrain.Quadtree.Samples
     {
         private static readonly int LodTintId = Shader.PropertyToID("_TerrainLeafLodTint");
 
-        [SerializeField] private bool tintLevels;
+        [SerializeField] private bool tintLevels = true;
 
         private float applied = -1f;
 

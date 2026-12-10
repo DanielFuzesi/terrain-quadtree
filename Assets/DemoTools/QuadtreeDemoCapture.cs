@@ -7,7 +7,7 @@ using UnityEngine;
 
 /// <summary>
 /// Renders one 1920x1080 PNG of the demo scene and exits. Dormant unless the command line has -demoCaptureOut.
-/// Options: -demoCaptureOut png path, -demoCaptureFrames frames to wait (600), -demoCaptureTint 0 or 1.
+/// Options: -demoCaptureOut png path, -demoCaptureFrames frames to wait (600), -demoCaptureTint 0 or 1 (default: the scene's setting).
 /// Runs in the capture player built by QuadtreeDemoBatch.BuildCapturePlayer: the editor in batch mode never
 /// renders its cameras, so the terrain's indirect draw cannot be captured there.
 /// </summary>
@@ -19,6 +19,7 @@ public sealed class QuadtreeDemoCapture : MonoBehaviour
     private string outPath;
     private int frames = 600;
     private bool tint;
+    private bool? tintOverride;
     private RenderTexture target;
     private float startTime;
     private int frameCount;
@@ -35,7 +36,8 @@ public sealed class QuadtreeDemoCapture : MonoBehaviour
         capture.outPath = path;
         string framesArg = Argument("-demoCaptureFrames");
         if (!string.IsNullOrEmpty(framesArg)) capture.frames = int.Parse(framesArg, CultureInfo.InvariantCulture);
-        capture.tint = Argument("-demoCaptureTint") == "1";
+        string tintArg = Argument("-demoCaptureTint");
+        capture.tintOverride = tintArg == null ? (bool?)null : tintArg == "1";
         capture.Prepare();
     }
 
@@ -61,7 +63,8 @@ public sealed class QuadtreeDemoCapture : MonoBehaviour
         target = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 1 };
         cam.targetTexture = target;
         EndlessDemoLodTint lodTint = FindFirstObjectByType<EndlessDemoLodTint>();
-        if (lodTint != null) lodTint.TintLevels = tint;
+        if (lodTint != null && tintOverride.HasValue) lodTint.TintLevels = tintOverride.Value;
+        tint = lodTint != null && lodTint.TintLevels;
     }
 
     private void Update()

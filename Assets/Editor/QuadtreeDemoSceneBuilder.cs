@@ -97,7 +97,7 @@ public static class QuadtreeDemoSceneBuilder
 
             var demoObject = new GameObject("Demo");
             var tint = demoObject.AddComponent<EndlessDemoLodTint>();
-            tint.TintLevels = false;
+            tint.TintLevels = true; // on by default; T toggles it
 
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
