@@ -9,10 +9,34 @@ What it does:
 - Any generator can fill the leaves through a small height source contract (`TerrainHeightSource`). An analytic source is included.
 - Optional per-leaf channels (a surface mask and layer weights) carry data for terrain materials.
 - Mesh colliders are cooked from GPU height snapshots around a `TerrainCollisionTarget`.
+- A wireframe debug view (`TerrainWireframe`) draws the tessellated triangles over the terrain or on their own.
 
 ![Endless terrain from the analytic height source, tinted by level of detail](docs/terrain-quadtree.png)
 
 The screenshot shows the Endless Demo sample with the level-of-detail tint on (press T to toggle it). In this repository the demo is in `Assets/Demo`.
+
+## Wireframe view
+
+`TerrainWireframe` draws the triangles the terrain is made of, after tessellation, as thin lines. It shows how the
+mesh gets coarser away from the camera and how neighbouring levels of detail meet without cracks.
+
+To turn it on, add Terrain Wireframe (Add Component > Terrain > Terrain Wireframe) to the GameObject that has the
+`LinearQuadTreeManager`, then enter Play mode. In the inspector:
+
+- Opacity: 0 hides the view, 1 shows it fully. At 0, or with the component disabled, nothing is drawn and the
+  terrain costs what it did before.
+- Mode: Overlay draws the lines over the shaded terrain. Wire Only draws them on the fill colour, which hides the
+  shaded terrain; set the fill colour to your background colour.
+- Line colour, fill colour, line width in pixels, and the distance where the lines fade out.
+
+From a script, set `Opacity`, `Mode`, `LineColour`, `FillColour` and `LineWidth`. They can change every frame
+without allocating, so the view can be faded in and out. `TerrainLodTint.Amount` (0 to 1) tints each level of
+detail in the Leaf Debug shader and in the Wire Only fill.
+
+The view is a second draw of the terrain leaves with its own shader, so your terrain material needs no change. It
+works with any material built on `TerrainLeafStages.hlsl` that does not move the vertices further, including
+Terrain Material. It needs geometry and tessellation shaders (checked on Direct3D 11); on a device without them
+the component turns itself off with a warning. Add the component in the Editor so the shader is included in builds.
 
 ## Install
 
