@@ -102,9 +102,15 @@ namespace DanielFuzesi.Terrain.Quadtree
                 enabled = false;
                 return;
             }
-            if (!shader.isSupported || !SystemInfo.supportsGeometryShaders || !SystemInfo.supportsTessellationShaders)
+            if (!SystemInfo.supportsGeometryShaders || !SystemInfo.supportsTessellationShaders)
             {
                 Debug.LogWarning("TerrainWireframe needs geometry and tessellation shaders, which this graphics device does not support.", this);
+                enabled = false;
+                return;
+            }
+            if (!shader.isSupported)
+            {
+                Debug.LogWarning("TerrainWireframe: the Leaf Wireframe shader is not supported on this graphics device.", this);
                 enabled = false;
                 return;
             }
