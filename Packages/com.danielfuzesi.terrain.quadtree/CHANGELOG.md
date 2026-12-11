@@ -4,11 +4,11 @@
 
 - Wireframe debug view: the TerrainWireframe component and the Leaf Wireframe shader draw the tessellated triangles
   as thin anti-aliased lines, over the shaded terrain or on a fill colour. Opacity, mode, colours and line width can
-  change every frame; at opacity 0 or disabled nothing is drawn.
+  change every frame; at opacity 0 or disabled nothing is drawn. On a device without geometry or tessellation
+  shaders, or where the shader is not supported, TerrainWireframe turns itself off with a warning naming the cause.
 - LinearQuadTreeManager.DrawLeaves draws the current leaves once more with another material built on the leaf stages.
+  It draws nothing before the terrain is initialised or while it has no camera, like the terrain itself.
 - TerrainLodTint sets the level-of-detail tint amount (0 to 1).
-- LinearQuadTreeManager.DrawLeaves draws nothing while the terrain has no camera, like the terrain itself.
-- TerrainWireframe names the actual cause when it turns itself off on an unsupported device.
 - Endless Demo sample: a README on running it, turning on the wireframe and setting up the package in your own scene.
 - Repository demo project: a single demo scene on the shared staging (the plain copy was removed). It fades the
   wireframe and the level-of-detail tint in and out in a loop, W cycles the wireframe and T the tint, and a square

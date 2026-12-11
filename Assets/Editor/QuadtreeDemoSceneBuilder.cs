@@ -107,7 +107,7 @@ public static class QuadtreeDemoSceneBuilder
         if (!EditorSceneManager.SaveScene(scene, StagedScenePath)) throw new InvalidOperationException("could not save " + StagedScenePath);
     }
 
-    // The quadtree objects of the scene, with the values of the demo (plan-quadtree stage 6 and Q10).
+    // The quadtree objects of the scene, with the values of the demo.
     private static void CreateModule(Camera cam, Material material, EndlessDemoFlyCamera fly, TerrainStagingProfile profile,
                                      out LinearQuadTreeManager manager, out QuadtreeShowcase showcase)
     {

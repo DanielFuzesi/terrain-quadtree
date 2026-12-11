@@ -23,13 +23,13 @@ The capture tool renders square images (1080 x 1080 or 2160 x 2160) and videos o
 
 1. Build the player with Tools > Terrain Staging > Build Capture Player, or in batch mode:
 
-       Unity.exe -batchmode -quit -buildTarget Win64 -projectPath . -executeMethod DanielFuzesi.Terrain.Staging.Editor.StagingCaptureBuild.BuildCapturePlayer -captureScene Assets/DemoStaged/EndlessDemoStaged.unity -capturePlayerOut Builds/Capture/QuadtreeCapture.exe
+       Unity.exe -batchmode -quit -buildTarget Win64 -force-d3d11 -projectPath . -executeMethod DanielFuzesi.Terrain.Staging.Editor.StagingCaptureBuild.BuildCapturePlayer -captureScene Assets/DemoStaged/EndlessDemoStaged.unity -capturePlayerOut Builds/Capture/QuadtreeCapture.exe
 
    A build rewrites a few settings files; discard those changes before committing.
 
 2. Stills:
 
-       Builds/Capture/QuadtreeCapture.exe -mediaOut Captures/shots -mediaMode shots -mediaBlends 0,1 -mediaWarmupFrames 120 -screen-fullscreen 0 -screen-width 1080 -screen-height 1080
+       Builds/Capture/QuadtreeCapture.exe -force-d3d11 -mediaOut Captures/shots -mediaMode shots -mediaBlends 0,1 -mediaWarmupFrames 120 -screen-fullscreen 0 -screen-width 1080 -screen-height 1080
 
    This writes `shot-hero-blend000-1080.png` (Base) and `shot-hero-blend100-1080.png` (Feature). Add `-mediaView wireframe-only` for the wireframe alone on the background, or `-mediaSize 2160 -mediaSupersample 1` for 2160 x 2160. The 120 warm-up frames let the quadtree settle after the camera is placed.
 
@@ -41,7 +41,7 @@ The capture tool renders square images (1080 x 1080 or 2160 x 2160) and videos o
 
 4. In an open editor, Tools > Terrain Staging > Record One Loop (Recorder) records the same loop with Unity Recorder to `Captures/recorder/loop-hero-1080.mp4` ("Record One Loop With Overlay" adds the overlay). It also needs ffmpeg on PATH.
 
-The README images are the Feature still (`docs/terrain-quadtree.png`) and the wireframe-only still (`docs/terrain-quadtree-wireframe.png`): 1080 x 1080 PNGs under 1 MB, overlay off. Every option is listed in `Assets/TerrainStaging/STAGING.md`.
+The README images are the Feature still (`docs/terrain-quadtree.png`) and the wireframe-only still (`docs/terrain-quadtree-wireframe.png`): 1080 x 1080 PNGs, overlay off, shrunk losslessly with a PNG optimiser to under 1,000,000 bytes. Every option is listed in `Assets/TerrainStaging/STAGING.md`.
 
 ## Use Terrain Quadtree in another project
 
