@@ -442,6 +442,20 @@ namespace DanielFuzesi.Terrain.Quadtree
             heightSource.BindMaterial(instancedMaterial);
         }
 
+        /// <summary>
+        /// Draws this frame's leaves once more with another material, for debug views such as TerrainWireframe. The
+        /// material's shader must build on TerrainLeafStages.hlsl. The leaf bindings and this frame's uniforms are
+        /// copied from the terrain material, so the second draw has the same triangles. Call it after this
+        /// manager's Update (from LateUpdate). Does nothing before the terrain is initialised.
+        /// </summary>
+        public void DrawLeaves(Material material)
+        {
+            if (!initialized || material == null) return;
+            TerrainLeafDraw.CopyBindings(instancedMaterial, material, WriteCulledBuffer, HeightNormalMapArray);
+            Graphics.DrawMeshInstancedIndirect(InstancedMesh, 0, material, RenderBounds, ArgsBuffer, 0, null,
+                ShadowCastingMode.Off, false);
+        }
+
         private void DebugInfo()
         {
             if (!printDebugInfo) return;
