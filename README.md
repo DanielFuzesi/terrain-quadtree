@@ -11,14 +11,16 @@ What it does:
 - Mesh colliders are cooked from GPU height snapshots around a `TerrainCollisionTarget`.
 - A wireframe debug view (`TerrainWireframe`) draws the tessellated triangles over the terrain or on their own.
 
-![Endless terrain from the analytic height source, tinted by level of detail](docs/terrain-quadtree.png)
+![Endless terrain from the analytic height source, tinted by level of detail, with its tessellated triangles drawn over it](docs/terrain-quadtree.png)
 
-The screenshot shows the Endless Demo sample with the level-of-detail tint on (press T to toggle it). In this repository the demo is in `Assets/Demo`.
+The screenshot shows the demo scene at the end of its animation: the level-of-detail tint and the wireframe over the shaded terrain. The demo project, its controls and the capture tool are described in [Assets/README.md](Assets/README.md). The Endless Demo sample in the package is a plain version of the same scene without the animation.
 
 ## Wireframe view
 
 `TerrainWireframe` draws the triangles the terrain is made of, after tessellation, as thin lines. It shows how the
 mesh gets coarser away from the camera and how neighbouring levels of detail meet without cracks.
+
+![The same view with only the tessellated triangles, on the background colour (Wire Only mode)](docs/terrain-quadtree-wireframe.png)
 
 To turn it on, add Terrain Wireframe (Add Component > Terrain > Terrain Wireframe) to the GameObject that has the
 `LinearQuadTreeManager`, then enter Play mode. In the inspector:

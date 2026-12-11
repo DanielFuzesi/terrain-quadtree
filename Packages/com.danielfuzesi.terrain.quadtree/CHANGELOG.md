@@ -7,6 +7,12 @@
   change every frame; at opacity 0 or disabled nothing is drawn.
 - LinearQuadTreeManager.DrawLeaves draws the current leaves once more with another material built on the leaf stages.
 - TerrainLodTint sets the level-of-detail tint amount (0 to 1).
+- LinearQuadTreeManager.DrawLeaves draws nothing while the terrain has no camera, like the terrain itself.
+- TerrainWireframe names the actual cause when it turns itself off on an unsupported device.
+- Endless Demo sample: a README on running it, turning on the wireframe and setting up the package in your own scene.
+- Repository demo project: a single demo scene on the shared staging (the plain copy was removed). It fades the
+  wireframe and the level-of-detail tint in and out in a loop, W cycles the wireframe and T the tint, and a square
+  capture tool makes the README screenshots and one-loop videos.
 
 ## 0.1.0 (2026-12-11)
 
