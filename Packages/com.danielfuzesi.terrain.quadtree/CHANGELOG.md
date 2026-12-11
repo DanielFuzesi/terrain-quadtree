@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-11)
 
 - Wireframe debug view: the TerrainWireframe component and the Leaf Wireframe shader draw the tessellated triangles
   as thin anti-aliased lines, over the shaded terrain or on a fill colour. Opacity, mode, colours and line width can

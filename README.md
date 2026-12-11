@@ -44,7 +44,7 @@ the component turns itself off with a warning. Add the component in the Editor s
 
 In the Package Manager, choose + > Install package from git URL and enter:
 
-    https://github.com/DanielFuzesi/terrain-quadtree.git?path=/Packages/com.danielfuzesi.terrain.quadtree#v0.1.0
+    https://github.com/DanielFuzesi/terrain-quadtree.git?path=/Packages/com.danielfuzesi.terrain.quadtree#v0.2.0
 
 Terrain Worldgen and Terrain Material build on this package. Unity does not resolve Git dependencies between packages, so add this package yourself when you use either of them.
 

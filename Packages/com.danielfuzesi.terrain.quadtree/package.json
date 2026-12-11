@@ -1,6 +1,6 @@
 {
   "name": "com.danielfuzesi.terrain.quadtree",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Terrain Quadtree",
   "description": "GPU linear quadtree terrain for URP. Builds, culls and draws endless level-of-detail leaves on the GPU with one indirect draw, fills them through a pluggable height source, and cooks mesh colliders from GPU height snapshots near a target.",
   "unity": "6000.3",
