@@ -1,130 +1,243 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
-using DanielFuzesi.Terrain.Quadtree.Samples;
+using DanielFuzesi.Terrain.Quadtree;
 using DanielFuzesi.Terrain.Staging;
 using UnityEditor;
-using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Profiling;
 
 /// <summary>
-/// Batch entry for the demo screenshot. The editor in batch mode never renders its cameras, so the screenshot comes
-/// from a small Windows player of the demo scene: build it with
-///   -batchmode -quit -executeMethod QuadtreeDemoBatch.BuildCapturePlayer -demoPlayerOut path/QuadtreeDemo.exe
-/// then run the player with -demoCaptureOut path.png [-demoCaptureTint 0|1] [-demoCaptureFrames 600]
-/// -screen-fullscreen 0 -screen-width 1920 -screen-height 1080. QuadtreeDemoCapture renders, writes and quits.
+/// Batch checks of the Endless Demo scene. -batchmode -executeMethod QuadtreeDemoBatch.CheckShowcase
+/// (exit 0 all checks pass, 1 otherwise). Never saves the scene.
 /// </summary>
 public static class QuadtreeDemoBatch
 {
-    public static void BuildCapturePlayer()
-    {
-        string output = Argument("-demoPlayerOut");
-        if (string.IsNullOrEmpty(output))
-        {
-            Debug.LogError("[DemoCapture] -demoPlayerOut <exe> is required");
-            EditorApplication.Exit(2);
-            return;
-        }
-        var options = new BuildPlayerOptions
-        {
-            scenes = new[] { "Assets/Demo/EndlessDemo.unity" },
-            locationPathName = output,
-            target = BuildTarget.StandaloneWindows64,
-            options = BuildOptions.Development
-        };
-        BuildReport report = BuildPipeline.BuildPlayer(options);
-        Debug.Log($"[DemoCapture] player build {report.summary.result}, {report.summary.totalErrors} errors");
-        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
-    }
+    private const string Tag = "[ShowcaseCheck] ";
+    private const string WireframeShaderName = "DanielFuzesi/Terrain Quadtree/Leaf Wireframe";
 
-    /// <summary>
-    /// Checks that the sample scene bakes the staging values: every profile field (capture fields excepted) equals
-    /// the same-named DemoLook field in the scene and the C# initialiser of a fresh DemoLook, the hero view equals
-    /// heroPose, and the staged scene's rig uses the sample's subject size, framing and turntable switches.
-    /// Batch: -batchmode -executeMethod QuadtreeDemoBatch.CheckSampleBake (exit 0 all equal, 1 otherwise).
-    /// </summary>
-    public static void CheckSampleBake()
+    private static int passed;
+    private static int failed;
+
+    public static void CheckShowcase()
     {
+        int code;
         try
         {
-            var differences = new List<string>();
-            int equal = 0;
-
-            // Load the profile after opening the scene: opening a scene unloads assets held only by a local variable.
-            EditorSceneManager.OpenScene(QuadtreeDemoSceneBuilder.SampleScenePath, OpenSceneMode.Single);
-            var profile = AssetDatabase.LoadAssetAtPath<TerrainStagingProfile>(QuadtreeDemoSceneBuilder.ProfilePath);
-            if (profile == null) throw new InvalidOperationException("staging profile not found");
-            DemoLook[] looks = UnityEngine.Object.FindObjectsByType<DemoLook>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            if (looks.Length != 1) throw new InvalidOperationException("expected one DemoLook in the sample scene, found " + looks.Length);
-            CompareLook("scene", looks[0], profile, differences, ref equal);
-
-            var temp = new GameObject("Sample Bake Check");
-            try
-            {
-                CompareLook("initialiser", temp.AddComponent<DemoLook>(), profile, differences, ref equal);
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(temp);
-            }
-
-            var sample = new SerializedObject(looks[0]);
-            float size = sample.FindProperty("subjectSize").floatValue;
-            bool frame = sample.FindProperty("frameCamera").boolValue;
-            bool rotate = sample.FindProperty("rotateSubject").boolValue;
+            passed = 0;
+            failed = 0;
             EditorSceneManager.OpenScene(QuadtreeDemoSceneBuilder.StagedScenePath, OpenSceneMode.Single);
-            StagingRig[] rigs = UnityEngine.Object.FindObjectsByType<StagingRig>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            if (rigs.Length != 1) throw new InvalidOperationException("expected one StagingRig in the staged scene, found " + rigs.Length);
-            var rig = new SerializedObject(rigs[0]);
-            Count("rig.subjectSize", rig.FindProperty("subjectSize").floatValue == size, size, rig.FindProperty("subjectSize").floatValue, differences, ref equal);
-            Count("rig.frameCamera", rig.FindProperty("frameCamera").boolValue == frame, frame, rig.FindProperty("frameCamera").boolValue, differences, ref equal);
-            Count("rig.rotateSubject", rig.FindProperty("rotateSubject").boolValue == rotate, rotate, rig.FindProperty("rotateSubject").boolValue, differences, ref equal);
-
-            foreach (string d in differences) Debug.LogError("[SampleBake] " + d);
-            if (differences.Count == 0) Debug.Log($"[SampleBake] {equal} fields equal");
-            EditorApplication.Exit(differences.Count == 0 ? 0 : 1);
+            CheckScene(out QuadtreeShowcase showcase, out TerrainWireframe wireframe, out StagingRig rig);
+            if (showcase != null && wireframe != null && rig != null)
+            {
+                CheckWiring(showcase, wireframe, rig);
+                CheckBehaviour(showcase, wireframe, rig.StagingCamera);
+                CheckAllocation(showcase);
+            }
+            else
+            {
+                Fail("objects", "the showcase, wireframe and rig", "something missing; later checks skipped");
+            }
+            TerrainLodTint.Amount = 0f;
+            if (failed == 0) Debug.Log(Tag + passed + " checks passed");
+            else Debug.Log(Tag + failed + " checks failed, " + passed + " passed");
+            code = failed == 0 ? 0 : 1;
         }
         catch (Exception e)
         {
             Debug.LogException(e);
-            EditorApplication.Exit(1);
+            code = 1;
         }
+        EditorApplication.Exit(code);
     }
 
-    private static void CompareLook(string label, DemoLook look, TerrainStagingProfile profile, List<string> differences, ref int equal)
+    private static void CheckScene(out QuadtreeShowcase showcase, out TerrainWireframe wireframe, out StagingRig rig)
     {
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        foreach (FieldInfo field in typeof(TerrainStagingProfile).GetFields(BindingFlags.Instance | BindingFlags.Public))
+        EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
+        Expect("build settings", QuadtreeDemoSceneBuilder.StagedScenePath,
+            scenes.Length == 1 ? scenes[0].path : scenes.Length + " scenes");
+
+        int missing = 0;
+        foreach (Transform t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            if (field.Name == "heroPose" || Array.IndexOf(QuadtreeDemoSceneBuilder.CaptureFields, field.Name) >= 0) continue;
-            FieldInfo mirror = typeof(DemoLook).GetField(field.Name, flags);
-            if (mirror == null)
-            {
-                differences.Add($"{label}: DemoLook has no field {field.Name}");
-                continue;
-            }
-            object expected = field.GetValue(profile), actual = mirror.GetValue(look);
-            Count(label + "." + field.Name, Equals(expected, actual), expected, actual, differences, ref equal);
+            missing += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject);
         }
-        StagingPose hero = profile.heroPose;
-        Count(label + ".heroYawDegrees", look.heroYawDegrees == hero.yawDegrees, hero.yawDegrees, look.heroYawDegrees, differences, ref equal);
-        Count(label + ".heroPitchDegrees", look.heroPitchDegrees == hero.pitchDegrees, hero.pitchDegrees, look.heroPitchDegrees, differences, ref equal);
-        Count(label + ".heroDistanceInSubjectSizes", look.heroDistanceInSubjectSizes == hero.distanceInSubjectSizes, hero.distanceInSubjectSizes, look.heroDistanceInSubjectSizes, differences, ref equal);
-        Count(label + ".heroTargetHeightInSubjectSizes", look.heroTargetHeightInSubjectSizes == hero.targetHeightInSubjectSizes, hero.targetHeightInSubjectSizes, look.heroTargetHeightInSubjectSizes, differences, ref equal);
+        Expect("missing scripts", 0, missing);
+
+        var targets = new List<MonoBehaviour>();
+        foreach (MonoBehaviour b in UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (b is IStagingShowcaseTarget) targets.Add(b);
+        }
+        Expect("showcase targets", "1 QuadtreeShowcase",
+            targets.Count + " " + (targets.Count == 1 ? targets[0].GetType().Name : "targets"));
+        showcase = targets.Count == 1 ? targets[0] as QuadtreeShowcase : null;
+
+        StagingShowcase[] showcases = UnityEngine.Object.FindObjectsByType<StagingShowcase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Expect("Staging Showcase count", 1, showcases.Length);
+
+        var removed = new List<string>();
+        foreach (Type type in TypeCache.GetTypesDerivedFrom<MonoBehaviour>())
+        {
+            if (type.Name == "DemoLook" || type.Name == "EndlessDemoLodTint" || type.Name == "QuadtreeDemoCapture") removed.Add(type.FullName);
+        }
+        Expect("removed types", "none", removed.Count == 0 ? "none" : string.Join(", ", removed));
+
+        TerrainWireframe[] wireframes = UnityEngine.Object.FindObjectsByType<TerrainWireframe>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Expect("Terrain Wireframe count", 1, wireframes.Length);
+        wireframe = wireframes.Length == 1 ? wireframes[0] : null;
+
+        StagingRig[] rigs = UnityEngine.Object.FindObjectsByType<StagingRig>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Expect("Staging Rig count", 1, rigs.Length);
+        rig = rigs.Length == 1 ? rigs[0] : null;
     }
 
-    private static void Count(string name, bool same, object expected, object actual, List<string> differences, ref int equal)
+    private static void CheckWiring(QuadtreeShowcase showcase, TerrainWireframe wireframe, StagingRig rig)
     {
-        if (same) equal++;
-        else differences.Add($"{name}: expected {expected}, found {actual}");
+        LinearQuadTreeManager manager = wireframe.GetComponent<LinearQuadTreeManager>();
+        Expect("wireframe sits on the manager's object", true, manager != null);
+
+        var wo = new SerializedObject(wireframe);
+        Expect("wireframe manager", manager, wo.FindProperty("manager").objectReferenceValue);
+        var shader = wo.FindProperty("shader").objectReferenceValue as Shader;
+        Expect("wireframe shader", WireframeShaderName, shader != null ? shader.name : "none");
+        Expect("wireframe mode", (int)TerrainWireframeMode.Overlay, wo.FindProperty("mode").enumValueIndex);
+        Color background = rig.Profile != null ? rig.Profile.backgroundColour : Color.clear;
+        Expect("wireframe fill colour", background, wo.FindProperty("fillColour").colorValue);
+
+        var so = new SerializedObject(showcase);
+        Expect("showcase wireframe", wireframe, so.FindProperty("wireframe").objectReferenceValue);
+        Expect("showcase camera", rig.StagingCamera, so.FindProperty("viewCamera").objectReferenceValue);
+
+        QuadtreeStagingLink[] links = UnityEngine.Object.FindObjectsByType<QuadtreeStagingLink>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Expect("staging link count", 1, links.Length);
+        if (links.Length == 1)
+        {
+            var lo = new SerializedObject(links[0]);
+            Expect("link showcase", showcase, lo.FindProperty("showcase").objectReferenceValue);
+        }
     }
 
-    private static string Argument(string name)
+    private static void CheckBehaviour(QuadtreeShowcase showcase, TerrainWireframe wireframe, Camera cam)
     {
-        string[] args = Environment.GetCommandLineArgs();
-        for (int i = 0; i < args.Length - 1; i++)
-            if (args[i] == name) return args[i + 1];
-        return null;
+        Expect("title", "Terrain Quadtree", showcase.ShowcaseTitle);
+        IReadOnlyList<string> views = showcase.ShowcaseViews;
+        Expect("views", "wireframe-only", views.Count == 1 ? views[0] : views.Count + " views");
+
+        cam.targetTexture = null;
+        bool enabledBefore = wireframe.enabled;
+
+        ExpectBlend("blend 0", showcase, wireframe, 0f, 0f, 0f);
+        ExpectBlend("blend 0.5", showcase, wireframe, 0.5f, 0.5f, 0.5f);
+        ExpectBlend("blend 1", showcase, wireframe, 1f, 1f, 1f);
+        ExpectBlend("blend 2 clamps", showcase, wireframe, 2f, 1f, 1f);
+
+        showcase.TintLevels = false;
+        ExpectState("tint off", wireframe, 1f, 0f);
+        showcase.ShowWireframe = false;
+        ExpectState("wireframe off", wireframe, 0f, 0f);
+        showcase.TintLevels = true;
+        showcase.ShowWireframe = true;
+        ExpectState("both on again", wireframe, 1f, 1f);
+
+        showcase.CycleWireframe();
+        Expect("cycle 1 mode", TerrainWireframeMode.WireOnly, wireframe.Mode);
+        ExpectState("cycle 1", wireframe, 1f, 1f);
+        showcase.CycleWireframe();
+        ExpectState("cycle 2 (off)", wireframe, 0f, 1f);
+        showcase.CycleWireframe();
+        Expect("cycle 3 mode", TerrainWireframeMode.Overlay, wireframe.Mode);
+        ExpectState("cycle 3", wireframe, 1f, 1f);
+        Expect("cycling keeps the component's enabled flag", enabledBefore, wireframe.enabled);
+
+        Expect("view wireframe-only accepted", true, showcase.SetShowcaseView(QuadtreeShowcase.WireframeOnlyView));
+        Expect("view wireframe-only mode", TerrainWireframeMode.WireOnly, wireframe.Mode);
+        ExpectState("view wireframe-only", wireframe, 1f, 0f);
+        Expect("view reset accepted", true, showcase.SetShowcaseView(""));
+        Expect("view reset mode", TerrainWireframeMode.Overlay, wireframe.Mode);
+        ExpectState("view reset", wireframe, 1f, 1f);
+        Expect("unknown view refused", false, showcase.SetShowcaseView("nope"));
+
+        var large = new RenderTexture(2160, 2160, 24);
+        var small = new RenderTexture(1080, 1080, 24);
+        try
+        {
+            cam.targetTexture = large;
+            showcase.Refresh();
+            Expect("line width at 2160", 2f, wireframe.LineWidth);
+            cam.targetTexture = small;
+            showcase.Refresh();
+            Expect("line width at 1080", 1f, wireframe.LineWidth);
+        }
+        finally
+        {
+            cam.targetTexture = null;
+            large.Release();
+            small.Release();
+            UnityEngine.Object.DestroyImmediate(large);
+            UnityEngine.Object.DestroyImmediate(small);
+        }
+    }
+
+    // Managed allocations are counted with the profiler's GC.Alloc marker: GC.GetAllocatedBytesForCurrentThread stays
+    // at 0 in the editor's runtime.
+    private static void CheckAllocation(QuadtreeShowcase showcase)
+    {
+        byte[] probe = null;
+        int control = CountAllocations(() => probe = new byte[1024]);
+        Expect("allocation counter sees new byte[1024]", true, control >= 1 && probe.Length == 1024);
+
+        Action rounds = () =>
+        {
+            for (int i = 0; i < 1000; i++)
+            {
+                showcase.SetFeatureBlend((i % 101) / 100f);
+                showcase.Refresh();
+                if (i % 97 == 0) showcase.CycleWireframe();
+                if (i % 50 == 0) showcase.SetShowcaseView(i % 200 == 0 ? QuadtreeShowcase.WireframeOnlyView : null);
+            }
+        };
+        // Warm-up with the same delegate: the runtime resolves the string literal in its body on the first run, which
+        // the marker counts once.
+        rounds();
+        Expect("managed allocations in 1000 rounds", 0, CountAllocations(rounds));
+        showcase.SetShowcaseView(null);
+    }
+
+    private static int CountAllocations(Action action)
+    {
+        Recorder recorder = Recorder.Get("GC.Alloc");
+        recorder.enabled = false;
+        recorder.FilterToCurrentThread();
+        recorder.enabled = true;
+        action();
+        recorder.enabled = false;
+        int count = recorder.sampleBlockCount;
+        recorder.CollectFromAllThreads();
+        return count;
+    }
+
+    private static void ExpectBlend(string name, QuadtreeShowcase showcase, TerrainWireframe wireframe, float blend, float opacity, float tint)
+    {
+        showcase.SetFeatureBlend(blend);
+        ExpectState(name, wireframe, opacity, tint);
+    }
+
+    private static void ExpectState(string name, TerrainWireframe wireframe, float opacity, float tint)
+    {
+        Expect(name + " opacity", opacity, wireframe.Opacity);
+        Expect(name + " tint", tint, TerrainLodTint.Amount);
+    }
+
+    private static void Expect<T>(string name, T expected, T found)
+    {
+        if (EqualityComparer<T>.Default.Equals(expected, found)) passed++;
+        else Fail(name, expected, found);
+    }
+
+    private static void Fail(string name, object expected, object found)
+    {
+        failed++;
+        Debug.Log(Tag + "FAIL " + name + ": expected " + expected + ", found " + found);
     }
 }

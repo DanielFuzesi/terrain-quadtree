@@ -5,19 +5,17 @@ using DanielFuzesi.Terrain.Staging;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Builds the Endless Demo from one code path: the sample scene Assets/Demo/EndlessDemo.unity (plain camera and sun,
-/// DemoLook with the staging values baked in) and the staged scene Assets/DemoStaged/EndlessDemoStaged.unity (the
-/// shared staging rig, used for captures). Never writes into Assets/TerrainStaging.
+/// Builds the Endless Demo scene Assets/DemoStaged/EndlessDemoStaged.unity from one code path: the shared staging rig
+/// frames and lights the terrain, Terrain Wireframe and QuadtreeShowcase add the animated feature. The package sample
+/// (Samples~/EndlessDemo) is maintained separately. Never writes into Assets/TerrainStaging.
 /// Batch: -batchmode -executeMethod QuadtreeDemoSceneBuilder.Build
 /// </summary>
 public static class QuadtreeDemoSceneBuilder
 {
     private const string Package = "Packages/com.danielfuzesi.terrain.quadtree/";
-    public const string SampleScenePath = "Assets/Demo/EndlessDemo.unity";
     public const string StagedScenePath = "Assets/DemoStaged/EndlessDemoStaged.unity";
     public const string ProfilePath = "Assets/TerrainStaging/TerrainStaging.asset";
     private const string RigPath = "Assets/TerrainStaging/StagingRig.prefab";
@@ -29,9 +27,6 @@ public static class QuadtreeDemoSceneBuilder
     public const float SubjectSize = 2048f;
     public const bool FrameCamera = false;
     public const bool RotateSubject = false;
-
-    // Staging profile fields a demo does not carry (capture only).
-    public static readonly string[] CaptureFields = { "captureWidth", "captureHeight", "captureWarmupFrames", "capturePoses" };
 
     public static void Build()
     {
@@ -71,41 +66,12 @@ public static class QuadtreeDemoSceneBuilder
         EditorUtility.SetDirty(material);
         AssetDatabase.SaveAssets();
 
-        // Opening a new scene unloads assets held only by a local variable, so each scene loads them again.
-        BuildSampleScene();
+        // Opening a new scene unloads assets held only by a local variable, so the scene loads them again.
         BuildStagedScene();
 
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(StagedScenePath, true) };
         AssetDatabase.SaveAssets();
-        Debug.Log("[DemoBuilder] built " + SampleScenePath + " and " + StagedScenePath);
-    }
-
-    // The sample carries no staging code: a plain camera and sun, and DemoLook with the staging values.
-    private static void BuildSampleScene()
-    {
-        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        var profile = LoadAsset<TerrainStagingProfile>(ProfilePath);
-        var material = LoadAsset<Material>(MaterialPath);
-
-        var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
-        cameraObject.transform.position = new Vector3(0f, 400f, 0f);
-        var cam = cameraObject.AddComponent<Camera>();
-        cameraObject.AddComponent<UniversalAdditionalCameraData>();
-        var fly = cameraObject.AddComponent<EndlessDemoFlyCamera>();
-
-        var sunObject = new GameObject("Sun");
-        var sun = sunObject.AddComponent<Light>();
-        sun.type = LightType.Directional;
-
-        CreateModule(cam, material, fly, out _, out _);
-        Transform anchor = new GameObject("Demo Anchor").transform;
-
-        var look = new GameObject("Demo Look").AddComponent<DemoLook>();
-        BakeLook(look, profile, cam, sun, anchor);
-        look.Apply();
-        RenderSettings.sun = sun;
-
-        if (!EditorSceneManager.SaveScene(scene, SampleScenePath)) throw new InvalidOperationException("could not save " + SampleScenePath);
+        Debug.Log("[DemoBuilder] built " + StagedScenePath);
     }
 
     // The repository's capture scene: the shared staging rig frames and lights the terrain.
@@ -123,7 +89,7 @@ public static class QuadtreeDemoSceneBuilder
         cam.transform.position = new Vector3(0f, 400f, 0f);
         var fly = cam.gameObject.AddComponent<EndlessDemoFlyCamera>();
 
-        CreateModule(cam, material, fly, out LinearQuadTreeManager manager, out EndlessDemoLodTint tint);
+        CreateModule(cam, material, fly, profile, out LinearQuadTreeManager manager, out QuadtreeShowcase showcase);
         Transform anchor = new GameObject("Demo Anchor").transform;
 
         rig.Configure(profile, cam, sun, anchor, SubjectSize, FrameCamera, RotateSubject);
@@ -135,15 +101,15 @@ public static class QuadtreeDemoSceneBuilder
         var so = new SerializedObject(link);
         Set(so, "manager").objectReferenceValue = manager;
         Set(so, "flyCamera").objectReferenceValue = fly;
-        Set(so, "lodTint").objectReferenceValue = tint;
+        Set(so, "showcase").objectReferenceValue = showcase;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         if (!EditorSceneManager.SaveScene(scene, StagedScenePath)) throw new InvalidOperationException("could not save " + StagedScenePath);
     }
 
-    // The quadtree objects of both scenes, with the values of the demo (plan-quadtree stage 6 and Q10).
-    private static void CreateModule(Camera cam, Material material, EndlessDemoFlyCamera fly,
-                                     out LinearQuadTreeManager manager, out EndlessDemoLodTint tint)
+    // The quadtree objects of the scene, with the values of the demo (plan-quadtree stage 6 and Q10).
+    private static void CreateModule(Camera cam, Material material, EndlessDemoFlyCamera fly, TerrainStagingProfile profile,
+                                     out LinearQuadTreeManager manager, out QuadtreeShowcase showcase)
     {
         var terrainObject = new GameObject("Quadtree Terrain");
         var source = terrainObject.AddComponent<AnalyticHeightSource>();
@@ -175,6 +141,16 @@ public static class QuadtreeDemoSceneBuilder
         Set(mo, "printBufferUsage").boolValue = false;
         mo.ApplyModifiedPropertiesWithoutUndo();
 
+        var wireframe = terrainObject.AddComponent<TerrainWireframe>();
+        var wo = new SerializedObject(wireframe);
+        Set(wo, "manager").objectReferenceValue = manager;
+        Set(wo, "shader").objectReferenceValue = Load<Shader>("Shaders/QuadTree/TerrainLeafWireframe.shader");
+        Set(wo, "mode").enumValueIndex = (int)TerrainWireframeMode.Overlay;
+        Set(wo, "fillColour").colorValue = profile.backgroundColour;
+        // Far lines fade sooner than the default 0.45, so the far rings stay readable and the README images stay under 1 MB.
+        Set(wo, "fadeStart").floatValue = 0.20f;
+        wo.ApplyModifiedPropertiesWithoutUndo();
+
         var fo = new SerializedObject(fly);
         Set(fo, "heightSource").objectReferenceValue = source;
         Set(fo, "clearance").floatValue = 600f;
@@ -182,36 +158,11 @@ public static class QuadtreeDemoSceneBuilder
         fo.ApplyModifiedPropertiesWithoutUndo();
 
         var demoObject = new GameObject("Demo");
-        tint = demoObject.AddComponent<EndlessDemoLodTint>();
-        tint.TintLevels = true; // on by default; T toggles it
-    }
-
-    /// <summary>Copies every staging value of the profile (capture fields excepted) into the DemoLook and sets its scene fields.</summary>
-    public static void BakeLook(DemoLook look, TerrainStagingProfile profile, Camera cam, Light sun, Transform subject)
-    {
-        var from = new SerializedObject(profile);
-        var to = new SerializedObject(look);
-        SerializedProperty p = from.GetIterator();
-        bool enter = true;
-        while (p.NextVisible(enter))
-        {
-            enter = false;
-            if (p.name == "m_Script" || p.name == "heroPose" || Array.IndexOf(CaptureFields, p.name) >= 0) continue;
-            if (to.FindProperty(p.name) == null) throw new InvalidOperationException("DemoLook has no field " + p.name);
-            to.CopyFromSerializedProperty(p);
-        }
-        StagingPose hero = profile.heroPose;
-        Set(to, "heroYawDegrees").floatValue = hero.yawDegrees;
-        Set(to, "heroPitchDegrees").floatValue = hero.pitchDegrees;
-        Set(to, "heroDistanceInSubjectSizes").floatValue = hero.distanceInSubjectSizes;
-        Set(to, "heroTargetHeightInSubjectSizes").floatValue = hero.targetHeightInSubjectSizes;
-        Set(to, "viewCamera").objectReferenceValue = cam;
-        Set(to, "sun").objectReferenceValue = sun;
-        Set(to, "subject").objectReferenceValue = subject;
-        Set(to, "subjectSize").floatValue = SubjectSize;
-        Set(to, "frameCamera").boolValue = FrameCamera;
-        Set(to, "rotateSubject").boolValue = RotateSubject;
-        to.ApplyModifiedPropertiesWithoutUndo();
+        showcase = demoObject.AddComponent<QuadtreeShowcase>();
+        var sc = new SerializedObject(showcase);
+        Set(sc, "wireframe").objectReferenceValue = wireframe;
+        Set(sc, "viewCamera").objectReferenceValue = cam;
+        sc.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static T LoadAsset<T>(string path) where T : UnityEngine.Object
