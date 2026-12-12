@@ -108,7 +108,7 @@ namespace DanielFuzesi.Terrain.Quadtree.Tests
         public void SetupNamesExist()
         {
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-            foreach (string field in new[] { "linearQuadTree", "heightSource", "cullQuadTreeCompute", "collisionCompute", "cam", "instancedMaterial", "sendColliderData", "quadTreeSize" })
+            foreach (string field in new[] { "linearQuadTree", "heightSource", "cullQuadTreeCompute", "collisionCompute", "cam", "instancedMaterial", "sendColliderData", "quadTreeSize", "maxTerrainHeight", "k", "maxLevel", "recenterLOD", "chunkNxNSize", "bufferSizingFactor" })
                 Assert.IsNotNull(typeof(LinearQuadTreeManager).GetField(field, flags), field);
             Assert.IsNotNull(typeof(AnalyticHeightSource).GetField("heightsCompute", flags));
             Assert.IsNotNull(Shader.Find("DanielFuzesi/Terrain Quadtree/Leaf Debug"));
