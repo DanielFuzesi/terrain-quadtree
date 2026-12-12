@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (2026-12-12)
+
+- Getting Started window (Window > Terrain > Quadtree > Getting Started): what the package does, the Git URL to
+  add, the steps to set up a scene, and buttons that open the demo scene (importing the Endless Demo sample when
+  needed), copy the URL and open the README. It opens once per project after install, never in batch mode, and
+  remembers that in the project's UserSettings folder.
+- The package now lists the built-in UI Toolkit module (com.unity.modules.uielements) it uses.
+- Endless Demo sample and demo project: shorter READMEs that match the window.
+- No change to the runtime code or shaders.
+
 ## 0.2.0 (2026-12-11)
 
 - Wireframe debug view: the TerrainWireframe component and the Leaf Wireframe shader draw the tessellated triangles
