@@ -13,7 +13,7 @@ What it does:
 
 ![Endless terrain from the analytic height source, tinted by level of detail, with its tessellated triangles drawn over it](docs/terrain-quadtree.png)
 
-The screenshot shows the demo scene at the end of its animation: the level-of-detail tint and the wireframe over the shaded terrain. The demo project, its controls and the capture tool are described in [Assets/README.md](Assets/README.md). The Endless Demo sample in the package is a plain version of the same scene without the animation.
+The screenshot shows the demo scene at the end of its animation: the level-of-detail tint and the wireframe over the shaded terrain. The demo project and its controls are described in [Assets/README.md](Assets/README.md), the capture tool in `Assets/TerrainStaging/STAGING.md`. The Endless Demo sample in the package is a plain version of the same scene without the animation.
 
 ## Wireframe view
 
@@ -44,7 +44,9 @@ the component turns itself off with a warning. Add the component in the Editor s
 
 In the Package Manager, choose + > Install package from git URL and enter:
 
-    https://github.com/DanielFuzesi/terrain-quadtree.git?path=/Packages/com.danielfuzesi.terrain.quadtree#v0.2.0
+    https://github.com/DanielFuzesi/terrain-quadtree.git?path=/Packages/com.danielfuzesi.terrain.quadtree#v0.3.0
+
+After install, Window > Terrain > Quadtree > Getting Started shows the setup steps.
 
 Terrain Worldgen and Terrain Material build on this package. Unity does not resolve Git dependencies between packages, so add this package yourself when you use either of them.
 
