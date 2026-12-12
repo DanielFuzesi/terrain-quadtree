@@ -55,6 +55,7 @@ namespace DanielFuzesi.Terrain.Quadtree.Editor
                         "Create a GameObject and add Analytic Height Source. Set its Heights Compute to the package's AnalyticHeights.compute, or write your own TerrainHeightSource.",
                         "Add Linear Quad Tree Manager to the same GameObject. Set Linear Quad Tree to LinearQuadtreeCompute, Cull Quad Tree Compute to CullQuadtreeCompute, Collision Compute to TerrainCollision (all in the package's Shaders/QuadTree folder), Height Source to the source and Cam to your camera.",
                         "Set Instanced Material to a material whose shader builds on TerrainLeafStages.hlsl, for example a new material with the DanielFuzesi/Terrain Quadtree/Leaf Debug shader.",
+                        "Move the camera above the hills (the Endless Demo uses Y 400) and, for a wide view, set Quad Tree Size to 16000 and the camera's Far clip plane to 20000.",
                         "Add a layer named Terrain under Project Settings > Tags and Layers, or untick Send Collider Data. Press Play.",
                     },
                     After = "Wireframe view: add Terrain Wireframe (Add Component > Terrain > Terrain Wireframe) to the same GameObject.",
