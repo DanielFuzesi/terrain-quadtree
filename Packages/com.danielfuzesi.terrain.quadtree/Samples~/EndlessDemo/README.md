@@ -13,4 +13,5 @@ Press T to tint each level of detail. For the wireframe, add Terrain Wireframe (
 
 1. Create a GameObject and add Analytic Height Source with Heights Compute set to the package's `AnalyticHeights.compute`, or your own `TerrainHeightSource`.
 2. Add Linear Quad Tree Manager with `LinearQuadtreeCompute`, `CullQuadtreeCompute` and `TerrainCollision`, the height source, your camera and an Instanced Material built on `TerrainLeafStages.hlsl`, such as this sample's `EndlessDemoTerrain` material.
-3. Add a layer named `Terrain`, or untick Send Collider Data. Press Play.
+3. Move the camera above the hills (the Endless Demo uses Y 400) and, for a wide view, set Quad Tree Size to 16000 and the camera's Far clip plane to 20000.
+4. Add a layer named `Terrain`, or untick Send Collider Data. Press Play.

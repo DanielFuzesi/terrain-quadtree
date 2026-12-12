@@ -20,10 +20,11 @@ Requirements: Unity 6000.3, URP 17.3, a GPU with compute and tessellation shader
 2. Create a GameObject and add Analytic Height Source. Set its Heights Compute to the package's `AnalyticHeights.compute`, or write your own `TerrainHeightSource`.
 3. Add Linear Quad Tree Manager to the same GameObject. Set Linear Quad Tree to `LinearQuadtreeCompute`, Cull Quad Tree Compute to `CullQuadtreeCompute`, Collision Compute to `TerrainCollision` (all in the package's `Shaders/QuadTree` folder), Height Source to the source and Cam to your camera.
 4. Set Instanced Material to a material whose shader builds on `TerrainLeafStages.hlsl`, for example a new material with the `DanielFuzesi/Terrain Quadtree/Leaf Debug` shader.
-5. Add a layer named `Terrain` under Project Settings > Tags and Layers, or untick Send Collider Data. Press Play.
+5. Move the camera above the hills (the Endless Demo uses Y 400) and, for a wide view, set Quad Tree Size to 16000 and the camera's Far clip plane to 20000.
+6. Add a layer named `Terrain` under Project Settings > Tags and Layers, or untick Send Collider Data. Press Play.
 
 Wireframe view: add Terrain Wireframe (Add Component > Terrain > Terrain Wireframe) to the same GameObject.
 
-Window > Terrain > Quadtree > Getting Started shows these steps, copies the URL and opens the Endless Demo sample.
+Window > Terrain > Quadtree > Getting Started shows these steps, copies the URL and opens the demo scene.
 
 Screenshots and videos: `Assets/TerrainStaging/STAGING.md`, section "Media capture".
